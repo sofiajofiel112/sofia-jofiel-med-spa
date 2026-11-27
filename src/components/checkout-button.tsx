@@ -47,18 +47,20 @@ export default function PristinumDynCheckout({
 
   function startPayment() {
     if (!publicKey || !subaccountId) {
-      window.alert("Flutterwave checkout is not configured. Add the public key and Pristinum Dyn subaccount ID.");
+      window.alert(
+        "Flutterwave checkout is not configured. Add the public key and Pristinum Dyn subaccount ID.",
+      );
       return;
     }
 
     onPaymentStart(txRef);
     let navigatedToStatusPage = false;
-    const openStatusPage = (status: string, reference: string) => {
+    const openStatusPage = (status: string, reference: string, transactionId?: number) => {
       if (navigatedToStatusPage) return;
       navigatedToStatusPage = true;
-      window.location.assign(
-        `/booking-success?status=${encodeURIComponent(status)}&tx_ref=${encodeURIComponent(reference)}`,
-      );
+      const params = new URLSearchParams({ status, tx_ref: reference });
+      if (transactionId) params.set("transaction_id", String(transactionId));
+      window.location.assign(`/booking-success?${params.toString()}`);
     };
 
     handleFlutterwavePayment({
@@ -66,7 +68,7 @@ export default function PristinumDynCheckout({
         closePaymentModal();
         const status = response.status || "failed";
         const reference = response.tx_ref || txRef;
-        openStatusPage(status, reference);
+        openStatusPage(status, reference, response.transaction_id);
       },
       onClose: () => {
         openStatusPage("pending", txRef);

@@ -3,11 +3,11 @@ import { timingSafeEqual } from "node:crypto";
 const FLUTTERWAVE_BASE_URL = "https://api.flutterwave.com/v3";
 
 function getFlutterwaveSecretKey() {
-  return process.env.FLUTTERWAVE_SECRET_KEY || "";
+  return process.env["FLUTTERWAVE_SECRET_KEY"] || "";
 }
 
 function getFlutterwaveWebhookSecret() {
-  return process.env.FLUTTERWAVE_WEBHOOK_SECRET || "";
+  return process.env["FLUTTERWAVE_WEBHOOK_SECRET"] || "";
 }
 
 export function isSuccessfulFlutterwaveStatus(status: string) {
@@ -44,56 +44,77 @@ export function getFlutterwaveSignatureHeader(headers: Headers): string {
   return "";
 }
 
-export async function verifyFlutterwaveTransaction(txRef: string) {
+type FlutterwaveTransactionVerification = {
+  status?: string;
+  message?: string;
+  data?: {
+    id?: number;
+    tx_ref?: string;
+    status?: string;
+    amount?: number;
+    currency?: string;
+    customer?: { email?: string; phone_number?: string; name?: string };
+  };
+};
+
+async function fetchFlutterwaveTransaction(path: string) {
   const secretKey = getFlutterwaveSecretKey();
   if (!secretKey) {
     throw new Error("FLUTTERWAVE_SECRET_KEY is not configured.");
   }
 
-  const response = await fetch(
-    `${FLUTTERWAVE_BASE_URL}/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        "Content-Type": "application/json",
-      },
+  const response = await fetch(`${FLUTTERWAVE_BASE_URL}${path}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": "application/json",
     },
-  );
+  });
 
-  const payload = (await response.json()) as {
-    status?: string;
-    message?: string;
-    data?: {
-      id?: number;
-      tx_ref?: string;
-      status?: string;
-      amount?: number;
-      currency?: string;
-      customer?: { email?: string; phone_number?: string; name?: string };
-    };
-  };
+  const payload = (await response.json()) as FlutterwaveTransactionVerification;
 
   if (!response.ok) {
     throw new Error(payload.message || "Flutterwave verification failed.");
   }
 
-  const verifiedTxRef = payload.data?.tx_ref;
-  if (!verifiedTxRef || verifiedTxRef !== txRef) {
-    throw new Error(
-      "Flutterwave verification returned a different or missing transaction reference.",
-    );
+  const transaction = payload.data;
+  if (!transaction?.tx_ref) {
+    throw new Error("Flutterwave verification returned a missing transaction reference.");
   }
 
   return {
-    status: payload.data?.status || payload.status || "pending",
-    tx_ref: verifiedTxRef,
-    amount: payload.data?.amount,
-    currency: payload.data?.currency,
-    id: payload.data?.id,
-    customer: payload.data?.customer,
+    status: transaction.status || payload.status || "pending",
+    tx_ref: transaction.tx_ref,
+    amount: transaction.amount,
+    currency: transaction.currency,
+    id: transaction.id,
+    customer: transaction.customer,
     payload,
   };
+}
+
+export async function verifyFlutterwaveTransaction(transactionId: number) {
+  if (!Number.isSafeInteger(transactionId) || transactionId <= 0) {
+    throw new Error("A valid Flutterwave transaction ID is required.");
+  }
+
+  const transaction = await fetchFlutterwaveTransaction(`/transactions/${transactionId}/verify`);
+  if (transaction.id !== transactionId) {
+    throw new Error("Flutterwave verification returned a different transaction ID.");
+  }
+
+  return transaction;
+}
+
+export async function verifyFlutterwaveTransactionByReference(txRef: string) {
+  const transaction = await fetchFlutterwaveTransaction(
+    `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`,
+  );
+  if (transaction.tx_ref !== txRef) {
+    throw new Error("Flutterwave verification returned a different transaction reference.");
+  }
+
+  return transaction;
 }
 
 export function verifyFlutterwaveWebhookSignature(signature: string) {

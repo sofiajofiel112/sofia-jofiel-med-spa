@@ -42,12 +42,22 @@ function BookingSuccessPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const txRef = params.get("tx_ref");
+    const transactionIdValue = params.get("transaction_id");
     const stored = sessionStorage.getItem("pendingConsultation");
 
     if (!txRef?.startsWith("PRISTINUM-") || !stored) {
       setStatus("needs-attention");
       setMessage(
         "We couldn’t find the booking details for this payment. Please contact the clinic so we can assist.",
+      );
+      return;
+    }
+
+    const transactionId = transactionIdValue ? Number(transactionIdValue) : undefined;
+    if (transactionIdValue && (!Number.isSafeInteger(transactionId) || (transactionId ?? 0) <= 0)) {
+      setStatus("needs-attention");
+      setMessage(
+        `We couldn’t verify the transaction details. Please contact the clinic with transaction reference ${txRef}.`,
       );
       return;
     }
@@ -88,6 +98,7 @@ function BookingSuccessPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             tx_ref: txRef,
+            ...(transactionId !== undefined ? { transaction_id: transactionId } : {}),
             consultation: {
               name: consultation.name,
               phone: consultation.phone,

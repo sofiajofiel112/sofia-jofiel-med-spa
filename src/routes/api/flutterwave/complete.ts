@@ -5,6 +5,7 @@ import {
   isPristinumDynPaymentReference,
   isSuccessfulFlutterwaveStatus,
   verifyFlutterwaveTransaction,
+  verifyFlutterwaveTransactionByReference,
 } from "@/lib/flutterwave";
 import { storeVerifiedTransaction } from "@/lib/flutterwave-store";
 
@@ -25,7 +26,11 @@ export const Route = createFileRoute("/api/flutterwave/complete")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let body: { tx_ref?: unknown; consultation?: unknown };
+        let body: {
+          tx_ref?: unknown;
+          transaction_id?: unknown;
+          consultation?: unknown;
+        };
 
         try {
           body = (await request.json()) as typeof body;
@@ -34,11 +39,22 @@ export const Route = createFileRoute("/api/flutterwave/complete")({
         }
 
         const txRef = body.tx_ref;
+        const transactionId = body.transaction_id;
         const consultation = parseConsultation(body.consultation);
 
-        if (!isPristinumDynPaymentReference(txRef) || !consultation) {
+        if (
+          !isPristinumDynPaymentReference(txRef) ||
+          !consultation ||
+          (transactionId !== undefined &&
+            (typeof transactionId !== "number" ||
+              !Number.isSafeInteger(transactionId) ||
+              transactionId <= 0))
+        ) {
           return Response.json(
-            { ok: false, error: "A valid transaction reference and booking are required." },
+            {
+              ok: false,
+              error: "A valid transaction reference and booking are required.",
+            },
             { status: 400 },
           );
         }
@@ -46,7 +62,10 @@ export const Route = createFileRoute("/api/flutterwave/complete")({
         let verification: Awaited<ReturnType<typeof verifyFlutterwaveTransaction>>;
 
         try {
-          verification = await verifyFlutterwaveTransaction(txRef);
+          verification =
+            typeof transactionId === "number"
+              ? await verifyFlutterwaveTransaction(transactionId)
+              : await verifyFlutterwaveTransactionByReference(txRef);
         } catch (error) {
           console.error("Could not verify Flutterwave payment.", error);
           return Response.json(
@@ -56,6 +75,18 @@ export const Route = createFileRoute("/api/flutterwave/complete")({
               retryable: true,
             },
             { status: 502 },
+          );
+        }
+
+        if (verification.tx_ref !== txRef) {
+          return Response.json(
+            {
+              ok: false,
+              verified: false,
+              error: "The verified transaction reference does not match this booking.",
+              retryable: false,
+            },
+            { status: 422 },
           );
         }
 
