@@ -5,6 +5,7 @@ import {
   isSuccessfulFlutterwaveStatus,
   verifyFlutterwaveTransaction,
   verifyFlutterwaveTransactionByReference,
+  verifyFlutterwaveTransactionForReference,
 } from "@/lib/flutterwave";
 
 export const Route = createFileRoute("/api/flutterwave/verify")({
@@ -78,7 +79,9 @@ async function verifyTransaction(transactionId: number | undefined | null, txRef
   try {
     let verification: Awaited<ReturnType<typeof verifyFlutterwaveTransaction>>;
     if (transactionId !== undefined) {
-      verification = await verifyFlutterwaveTransaction(transactionId);
+      verification = txRef
+        ? await verifyFlutterwaveTransactionForReference(transactionId, txRef)
+        : await verifyFlutterwaveTransaction(transactionId);
     } else {
       if (!txRef) {
         return Response.json(

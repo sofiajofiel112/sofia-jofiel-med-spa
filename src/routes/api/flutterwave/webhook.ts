@@ -5,7 +5,7 @@ import {
   getFlutterwaveSignatureHeader,
   isPristinumDynPaymentReference,
   isSuccessfulFlutterwaveStatus,
-  verifyFlutterwaveTransaction,
+  verifyFlutterwaveTransactionForReference,
   verifyFlutterwaveWebhookSignature,
 } from "@/lib/flutterwave";
 
@@ -69,7 +69,10 @@ export const Route = createFileRoute("/api/flutterwave/webhook")({
           }
 
           try {
-            const verification = await verifyFlutterwaveTransaction(transactionId);
+            const verification = await verifyFlutterwaveTransactionForReference(
+              transactionId,
+              txRef,
+            );
             if (
               !isSuccessfulFlutterwaveStatus(verification.status) ||
               verification.tx_ref !== txRef

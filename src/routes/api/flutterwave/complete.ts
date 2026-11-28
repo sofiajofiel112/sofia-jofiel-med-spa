@@ -4,7 +4,7 @@ import { sendConsultationNotification } from "@/lib/booking-email";
 import {
   isPristinumDynPaymentReference,
   isSuccessfulFlutterwaveStatus,
-  verifyFlutterwaveTransaction,
+  verifyFlutterwaveTransactionForReference,
   verifyFlutterwaveTransactionByReference,
 } from "@/lib/flutterwave";
 import { storeVerifiedTransaction } from "@/lib/flutterwave-store";
@@ -59,12 +59,12 @@ export const Route = createFileRoute("/api/flutterwave/complete")({
           );
         }
 
-        let verification: Awaited<ReturnType<typeof verifyFlutterwaveTransaction>>;
+        let verification: Awaited<ReturnType<typeof verifyFlutterwaveTransactionForReference>>;
 
         try {
           verification =
             typeof transactionId === "number"
-              ? await verifyFlutterwaveTransaction(transactionId)
+              ? await verifyFlutterwaveTransactionForReference(transactionId, txRef)
               : await verifyFlutterwaveTransactionByReference(txRef);
         } catch (error) {
           console.error("Could not verify Flutterwave payment.", error);

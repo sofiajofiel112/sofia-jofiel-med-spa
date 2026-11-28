@@ -117,6 +117,31 @@ export async function verifyFlutterwaveTransactionByReference(txRef: string) {
   return transaction;
 }
 
+export async function verifyFlutterwaveTransactionForReference(
+  transactionId: number | undefined,
+  txRef: string,
+) {
+  if (transactionId !== undefined) {
+    try {
+      const transaction = await verifyFlutterwaveTransaction(transactionId);
+      if (transaction.tx_ref === txRef) {
+        return transaction;
+      }
+
+      console.warn(
+        "Flutterwave transaction ID verification returned a different reference; retrying by reference.",
+      );
+    } catch (error) {
+      console.warn(
+        "Flutterwave transaction ID verification failed; retrying by reference.",
+        error instanceof Error ? error.message : "Unknown verification error.",
+      );
+    }
+  }
+
+  return verifyFlutterwaveTransactionByReference(txRef);
+}
+
 export function verifyFlutterwaveWebhookSignature(signature: string) {
   return isFlutterwaveWebhookHashValid(getFlutterwaveWebhookSecret(), signature);
 }
