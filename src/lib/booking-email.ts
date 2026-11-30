@@ -47,7 +47,7 @@ export async function sendConsultationNotification(details: ConsultationDetails,
     },
     body: JSON.stringify({
       from,
-      to: ["info@sofiajofielmedspa.com"],
+      to: ["info@sofiajofielmedspa.com", "udohs48@gmail.com"],
       reply_to: details.email,
       subject: `Paid consultation request — ${details.name}`,
       text,
